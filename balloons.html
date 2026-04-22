@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Balloons TD</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; background:#1a1a2e; color:#eee;
+  font-family: 'Segoe UI', Arial, sans-serif; overflow:hidden; user-select:none; }
+#game { display:flex; width:100vw; height:100vh; }
+
+#left { flex:1; position:relative; background:#0d1b2a; display:flex; flex-direction:column; }
+#topbar { display:flex; align-items:center; gap:14px; padding:8px 14px; background:#162447;
+  border-bottom:2px solid #1f4068; font-size:14px; font-weight:600; }
+.stat { display:flex; align-items:center; gap:6px; padding:4px 10px; background:#1f4068;
+  border-radius:6px; }
+.stat .ico { font-size:16px; }
+.money  { color:#ffd166; }
+.lives  { color:#ef476f; }
+.round  { color:#06d6a0; }
+.xpbar  { flex:1; max-width:240px; height:18px; background:#0d1b2a; border-radius:9px;
+  position:relative; overflow:hidden; border:1px solid #1f4068; }
+.xpfill { height:100%; background:linear-gradient(90deg,#7209b7,#b5179e); transition:width .3s; }
+.xptxt  { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-size:11px; font-weight:700; text-shadow:0 0 3px #000; }
+.btn { padding:5px 12px; background:#e94560; color:#fff; border:none; border-radius:5px;
+  font-weight:700; cursor:pointer; font-size:13px; transition: background .15s, transform .1s; }
+.btn:hover { background:#c73652; }
+.btn:active { transform: scale(.95); }
+.btn.alt { background:#1f4068; }
+.btn.alt:hover { background:#2a5599; }
+.btn.go  { background:#06d6a0; color:#000; }
+.btn.go:hover { background:#04b585; }
+.btn:disabled { background:#444; color:#888; cursor:not-allowed; }
+.spd { padding:5px 8px; background:#1f4068; border-radius:5px; cursor:pointer; min-width:34px;
+  text-align:center; font-weight:700; }
+.spd.active { background:#06d6a0; color:#000; }
+
+#canvas-wrap { flex:1; position:relative; display:flex; align-items:center; justify-content:center; }
+canvas { display:block; background:#3a7d44; box-shadow:0 0 30px rgba(0,0,0,.6); border-radius:4px; }
+
+#right { width:300px; background:#162447; border-left:2px solid #1f4068; display:flex; flex-direction:column; }
+#shop { flex:1; overflow-y:auto; padding:10px; }
+#shop h3 { font-size:13px; color:#a8dadc; margin-bottom:8px; letter-spacing:1px; }
+.tower-card { display:flex; align-items:center; gap:8px; padding:7px; background:#1f4068;
+  border-radius:6px; margin-bottom:5px; cursor:pointer; transition: background .12s; border:1px solid transparent; }
+.tower-card:hover { background:#2a5599; }
+.tower-card.locked { opacity:.5; cursor:not-allowed; background:#16213e; }
+.tower-card.cant { opacity:.6; }
+.tower-card.selected { border-color:#06d6a0; background:#2a5599; }
+.tower-icon { width:36px; height:36px; border-radius:50%; display:flex; align-items:center;
+  justify-content:center; font-size:20px; flex-shrink:0; }
+.tower-info { flex:1; }
+.tower-info .n { font-size:13px; font-weight:700; }
+.tower-info .c { font-size:11px; color:#ffd166; }
+.tower-info .d { font-size:10px; color:#bbb; line-height:1.2; margin-top:1px; }
+.lock-tag { font-size:10px; color:#999; }
+
+#sidepanel { padding:10px; border-top:2px solid #1f4068; max-height:50%; overflow-y:auto; display:none; }
+#sidepanel.open { display:block; }
+#sidepanel .ttitle { font-size:14px; font-weight:700; color:#06d6a0; margin-bottom:4px; }
+#sidepanel .stats-mini { font-size:11px; color:#ddd; line-height:1.5; margin-bottom:8px; }
+.upg-row { display:flex; flex-direction:column; gap:4px; margin-bottom:6px; }
+.upg-row .label { font-size:10px; color:#a8dadc; text-transform:uppercase; letter-spacing:1px; }
+.upg-tiers { display:flex; gap:3px; }
+.upg-tier { flex:1; padding:5px 4px; background:#1f4068; border-radius:4px; font-size:10px;
+  cursor:pointer; text-align:center; line-height:1.2; transition: background .12s; }
+.upg-tier:hover { background:#2a5599; }
+.upg-tier.bought { background:#06d6a0; color:#000; cursor:default; }
+.upg-tier.locked { background:#16213e; color:#666; cursor:not-allowed; }
+.upg-tier .cost { color:#ffd166; font-weight:700; }
+.upg-tier.bought .cost { color:#000; }
+.target-row { display:flex; gap:3px; margin-bottom:6px; }
+.target-btn { flex:1; padding:4px; background:#1f4068; border-radius:4px; font-size:10px;
+  cursor:pointer; text-align:center; transition: background .12s; }
+.target-btn.active { background:#06d6a0; color:#000; }
+.sell-btn { width:100%; padding:6px; background:#e94560; color:#fff; border:none; border-radius:4px;
+  font-weight:700; cursor:pointer; margin-top:4px; }
+
+/* Modals */
+.modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); display:flex;
+  align-items:center; justify-content:center; z-index:100; }
+.modal { background:#162447; border:2px solid #1f4068; border-radius:10px; padding:20px;
+  max-width:700px; max-height:80vh; overflow-y:auto; min-width:400px; }
+.modal h2 { color:#06d6a0; margin-bottom:14px; text-align:center; }
+.map-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px; }
+.map-card { padding:14px; background:#1f4068; border-radius:8px; cursor:pointer;
+  border:2px solid transparent; transition: all .15s; }
+.map-card:hover { background:#2a5599; border-color:#06d6a0; }
+.map-card .mn { font-weight:700; font-size:15px; }
+.map-card .md { font-size:11px; color:#ffd166; }
+.map-card .ms { font-size:10px; color:#aaa; margin-top:4px; }
+.map-card.locked { opacity:.4; cursor:not-allowed; }
+.ach-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+.ach-card { padding:10px; background:#1f4068; border-radius:6px; display:flex; gap:10px;
+  align-items:center; opacity:.5; }
+.ach-card.unlocked { opacity:1; background:#0f3460; border:1px solid #06d6a0; }
+.ach-icon { font-size:24px; }
+.ach-info .an { font-weight:700; font-size:12px; }
+.ach-info .ad { font-size:10px; color:#aaa; line-height:1.3; }
+.toast { position:fixed; top:60px; right:20px; background:#06d6a0; color:#000;
+  padding:10px 16px; border-radius:8px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.5);
+  z-index:200; animation: slidein .3s, fadeout .4s 2.6s forwards; }
+.toast.bad { background:#ef476f; color:#fff; }
+.toast.xp  { background:#7209b7; color:#fff; }
+@keyframes slidein { from { transform:translateX(120%);} to { transform:translateX(0);} }
+@keyframes fadeout { to { opacity:0; transform:translateX(120%);} }
+
+#tooltip { position:fixed; background:#0d1b2a; color:#fff; padding:6px 10px; border-radius:4px;
+  font-size:11px; pointer-events:none; z-index:300; border:1px solid #1f4068; max-width:200px; display:none; }
+.menu-row { display:flex; gap:8px; margin-top:14px; justify-content:flex-end; }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="left">
+    <div id="topbar">
+      <div class="stat money"><span class="ico">💰</span><span id="money">650</span></div>
+      <div class="stat lives"><span class="ico">❤️</span><span id="lives">100</span></div>
+      <div class="stat round"><span class="ico">🌊</span><span>Round <span id="round">1</span>/50</span></div>
+      <div class="xpbar"><div class="xpfill" id="xpfill"></div>
+        <div class="xptxt">Lv <span id="lvl">1</span> — <span id="xptxt">0/100</span></div></div>
+      <button class="btn go" id="startBtn">▶ Start</button>
+      <div class="spd" id="spd1">1×</div>
+      <div class="spd" id="spd2">2×</div>
+      <div class="spd" id="spd3">3×</div>
+      <button class="btn alt" id="achBtn">🏆</button>
+      <button class="btn alt" id="menuBtn">☰</button>
+    </div>
+    <div id="canvas-wrap"><canvas id="cv" width="900" height="600"></canvas></div>
+  </div>
+  <div id="right">
+    <div id="shop"><h3>TOWERS</h3><div id="towerList"></div></div>
+    <div id="sidepanel"></div>
+  </div>
+</div>
+<div id="tooltip"></div>
+
+<script>
+'use strict';
+//══════════════════════════════════════════════════════════════════════
+// DATA: Balloons, Towers, Maps, Rounds, Achievements
+//══════════════════════════════════════════════════════════════════════
+
+const BLOONS = {
+  red:     { hp:1,  speed:0.6,  color:'#e63946', stroke:'#7a1f24', cash:1,  child:null,     r:10, name:'Red',     immune:[] },
+  blue:    { hp:1,  speed:0.85, color:'#4cc9f0', stroke:'#1d6c87', cash:2,  child:'red',    r:11, name:'Blue',    immune:[] },
+  green:   { hp:1,  speed:1.1,  color:'#52b788', stroke:'#2a6448', cash:3,  child:'blue',   r:12, name:'Green',   immune:[] },
+  yellow:  { hp:1,  speed:1.5,  color:'#ffd60a', stroke:'#7a6604', cash:4,  child:'green',  r:12, name:'Yellow',  immune:[] },
+  pink:    { hp:1,  speed:1.9,  color:'#ff70a6', stroke:'#7a3550', cash:5,  child:'yellow', r:13, name:'Pink',    immune:[] },
+  black:   { hp:1,  speed:1.3,  color:'#222',    stroke:'#000',    cash:8,  child:'pink',   r:14, name:'Black',   immune:['explosion'] },
+  white:   { hp:1,  speed:1.4,  color:'#fff',    stroke:'#aaa',    cash:8,  child:'pink',   r:14, name:'White',   immune:['ice'] },
+  lead:    { hp:3,  speed:1.0,  color:'#5c677d', stroke:'#1d2333', cash:10, child:'black',  r:15, name:'Lead',    immune:['sharp'] },
+  zebra:   { hp:1,  speed:1.5,  color:'#444',    stroke:'#000',    cash:12, child:'black',  r:14, name:'Zebra',   immune:['explosion','ice'] },
+  rainbow: { hp:1,  speed:1.6,  color:'rainbow', stroke:'#333',    cash:15, child:'zebra',  r:16, name:'Rainbow', immune:[] },
+  ceramic: { hp:10, speed:1.5,  color:'#bd8a4d', stroke:'#5e3f1c', cash:25, child:'rainbow',r:17, name:'Ceramic', immune:[] },
+  moab:    { hp:200,speed:0.8,  color:'#1d3557', stroke:'#0d1b2a', cash:200,child:'ceramic',r:28, name:'MOAB',    immune:['ice'], boss:true, count:4 },
+  bfb:     { hp:700,speed:0.55, color:'#9d0208', stroke:'#370617', cash:500,child:'moab',   r:36, name:'BFB',     immune:['ice'], boss:true, count:4 },
+  zomg:    { hp:4000,speed:0.4, color:'#3a0ca3', stroke:'#10002b', cash:2000,child:'bfb',   r:46, name:'ZOMG',    immune:['ice'], boss:true, count:4 }
+};
+
+// Damage types: sharp (darts/tacks/boomerang/ninja), explosion (bomb), ice, magic, normal
+// Towers
+const TOWERS = {
+  dart: {
+    name:'Dart Monkey', icon:'🐒', cost:200, color:'#a4633a',
+    range:120, rate:55, dmg:1, pierce:2, dtype:'sharp', proj:'dart', speed:8, unlock:1,
+    desc:'Throws sharp darts. Cheap and reliable.',
+    paths:[
+      [
+        { name:'Sharp Shots',    cost:120, mod:{ pierce:+2 }, desc:'+2 pierce' },
+        { name:'Razor Sharp',    cost:300, mod:{ pierce:+2, dmg:+1 }, desc:'+2 pierce, +1 damage' },
+        { name:'Spike-O-Pult',   cost:500, mod:{ dmg:+2, pierce:+4, rate:+30, range:+30 }, desc:'Lobs huge spiked balls' },
+        { name:'Juggernaut',     cost:2200,mod:{ dmg:+5, pierce:+10, rate:+10, range:+20 }, desc:'Massive ball, huge damage' }
+      ],
+      [
+        { name:'Quick Shots',    cost:100, mod:{ rate:-15 }, desc:'Faster attacks' },
+        { name:'Triple Shot',    cost:380, mod:{ extraShots:2 }, desc:'Throws 3 darts at once' },
+        { name:'Super Monkey Fan Club', cost:1800, mod:{ rate:-20, pierce:+3 }, desc:'Even faster + pierce' },
+        { name:'Plasma Fan Club', cost:4500,mod:{ dmg:+3, rate:-15, dtype:'magic' }, desc:'Plasma darts melt all bloons' }
+      ]
+    ]
+  },
+  tack: {
+    name:'Tack Shooter', icon:'🌟', cost:280, color:'#777',
+    range:80, rate:80, dmg:1, pierce:1, dtype:'sharp', proj:'tack', speed:6, shots:8, unlock:1,
+    desc:'Shoots tacks in 8 directions.',
+    paths:[
+      [
+        { name:'Faster Shooting', cost:200, mod:{ rate:-15 }, desc:'Shoots faster' },
+        { name:'Even More Tacks', cost:300, mod:{ shots:+4 }, desc:'12 tacks per blast' },
+        { name:'Tack Sprayer',    cost:700, mod:{ shots:+4, dmg:+1 }, desc:'16 tacks, +1 damage' },
+        { name:'Ring of Fire',    cost:3000,mod:{ dmg:+3, dtype:'explosion', range:+20 }, desc:'Burns bloons in ring' }
+      ],
+      [
+        { name:'Long Range Tacks',cost:120, mod:{ range:+30, speed:+2 }, desc:'Longer reach' },
+        { name:'Blade Shooter',   cost:500, mod:{ dmg:+1, pierce:+2, range:+20 }, desc:'Sharper blades' },
+        { name:'Blade Maelstrom', cost:1800,mod:{ rate:-25, dmg:+1, pierce:+2 }, desc:'Maelstrom of blades' },
+        { name:'Super Maelstrom', cost:5000,mod:{ dmg:+3, pierce:+4, rate:-15 }, desc:'Devastating blades' }
+      ]
+    ]
+  },
+  sniper: {
+    name:'Sniper Monkey', icon:'🎯', cost:380, color:'#2d3a3a',
+    range:9999, rate:140, dmg:2, pierce:1, dtype:'sharp', proj:'bullet', speed:30, unlock:2,
+    desc:'Long-range, hits anywhere on screen.',
+    paths:[
+      [
+        { name:'Full Metal Jacket',cost:300, mod:{ dmg:+1 }, desc:'+1 damage, hits lead' },
+        { name:'Large Calibre',   cost:1200, mod:{ dmg:+2, pierce:+1 }, desc:'+2 damage, +1 pierce' },
+        { name:'Deadly Precision',cost:3200, mod:{ dmg:+5, pierce:+1 }, desc:'Massive damage' },
+        { name:'Cripple MOAB',    cost:14000,mod:{ dmg:+50, pierce:+2 }, desc:'Devastates MOABs' }
+      ],
+      [
+        { name:'Faster Firing',   cost:400,  mod:{ rate:-30 }, desc:'Faster shots' },
+        { name:'Even Faster Firing',cost:900,mod:{ rate:-30 }, desc:'Even faster' },
+        { name:'Semi-Automatic',  cost:2400, mod:{ rate:-40 }, desc:'Rapid fire' },
+        { name:'Full Auto Rifle', cost:6500, mod:{ rate:-25, dmg:+1 }, desc:'Machine gun mode' }
+      ]
+    ]
+  },
+  boomer: {
+    name:'Boomerang Monkey', icon:'🪃', cost:325, color:'#5d4e37',
+    range:110, rate:75, dmg:1, pierce:4, dtype:'sharp', proj:'boomer', speed:6, unlock:3,
+    desc:'Throws boomerangs that curve and return.',
+    paths:[
+      [
+        { name:'Improved Rangs',  cost:150, mod:{ pierce:+2, range:+15 }, desc:'+2 pierce, more range' },
+        { name:'Glaives',         cost:300, mod:{ dmg:+1 }, desc:'Sharper glaives' },
+        { name:'Glaive Ricochet', cost:1500,mod:{ pierce:+10, dmg:+1 }, desc:'Bounces between bloons' },
+        { name:'M.O.A.R Glaives', cost:6500,mod:{ pierce:+20, dmg:+3, rate:-10 }, desc:'Glaives everywhere' }
+      ],
+      [
+        { name:'Faster Throwing', cost:175, mod:{ rate:-20 }, desc:'Throws faster' },
+        { name:'Faster Rangs',    cost:300, mod:{ rate:-15, speed:+2 }, desc:'Even faster' },
+        { name:'Bionic Boomerang',cost:1300,mod:{ rate:-25, dmg:+1 }, desc:'Bionic strength' },
+        { name:'Turbo Charge',    cost:4500,mod:{ rate:-20, pierce:+5 }, desc:'Turbo throws' }
+      ]
+    ]
+  },
+  bomb: {
+    name:'Bomb Tower', icon:'💣', cost:550, color:'#1d3557',
+    range:130, rate:100, dmg:1, pierce:14, dtype:'explosion', proj:'bomb', speed:7, splash:50, unlock:4,
+    desc:'Explodes for AoE damage. Cannot hit black.',
+    paths:[
+      [
+        { name:'Bigger Bombs',    cost:280, mod:{ splash:+15, dmg:+1 }, desc:'Bigger explosions' },
+        { name:'Heavy Bombs',     cost:600, mod:{ dmg:+2, pierce:+5 }, desc:'+2 dmg, +5 pierce' },
+        { name:'Really Big Bombs',cost:2200,mod:{ splash:+25, dmg:+2, pierce:+10 }, desc:'Massive blast radius' },
+        { name:'Bloon Impact',    cost:8500,mod:{ dmg:+5, splash:+10, stuns:true }, desc:'Stuns MOABs' }
+      ],
+      [
+        { name:'Faster Reload',   cost:250, mod:{ rate:-25 }, desc:'Faster reload' },
+        { name:'Missile Launcher',cost:500, mod:{ rate:-20, range:+30, speed:+3 }, desc:'Long-range missiles' },
+        { name:'MOAB Mauler',     cost:2400,mod:{ dmg:+2, pierce:+4, rate:-10 }, desc:'Bonus damage to MOAB' },
+        { name:'MOAB Assassin',   cost:9000,mod:{ dmg:+8, pierce:+6, rate:-30 }, desc:'Anti-MOAB specialist' }
+      ]
+    ]
+  },
+  ice: {
+    name:'Ice Monkey', icon:'❄️', cost:400, color:'#48cae4',
+    range:60, rate:80, dmg:1, pierce:50, dtype:'ice', proj:'frost', speed:0, splash:60, freeze:90, unlock:5,
+    desc:'Freezes nearby bloons in place.',
+    paths:[
+      [
+        { name:'Permafrost',      cost:200, mod:{ freeze:+30, slow:0.5 }, desc:'Slow even after freeze' },
+        { name:'Metal Freeze',    cost:600, mod:{ canFreezeLead:true, freeze:+20 }, desc:'Freezes lead' },
+        { name:'Ice Shards',      cost:1500,mod:{ dmg:+1, shards:true }, desc:'Frozen bloons spew shards' },
+        { name:'Absolute Zero',   cost:8500,mod:{ freeze:+60, dmg:+3 }, desc:'Freezes everything nearby' }
+      ],
+      [
+        { name:'Enhanced Freeze', cost:200, mod:{ splash:+20 }, desc:'Larger freeze radius' },
+        { name:'Deep Freeze',     cost:550, mod:{ freeze:+40, dmg:+1 }, desc:'Long, damaging freeze' },
+        { name:'Arctic Wind',     cost:2200,mod:{ splash:+40, slow:0.7 }, desc:'Slows all bloons in range' },
+        { name:'Snowstorm',       cost:5500,mod:{ rate:-20, freeze:+30, splash:+30 }, desc:'Constant blizzard' }
+      ]
+    ]
+  },
+  glue: {
+    name:'Glue Gunner', icon:'🟢', cost:300, color:'#80b918',
+    range:100, rate:90, dmg:0, pierce:1, dtype:'glue', proj:'glue', speed:7, glueDur:300, glueSlow:0.5, unlock:6,
+    desc:'Slows bloons with sticky glue.',
+    paths:[
+      [
+        { name:'Corrosive Glue',  cost:200, mod:{ glueDmg:1, glueDur:+120 }, desc:'Glue damages over time' },
+        { name:'Bloon Dissolver', cost:600, mod:{ glueDmg:+2, glueSlow:0.4 }, desc:'Dissolves stronger bloons' },
+        { name:'Bloon Liquefier', cost:2000,mod:{ glueDmg:+4 }, desc:'Liquefies most bloons' },
+        { name:'The Bloon Solver',cost:5500,mod:{ glueDmg:+5, rate:-30 }, desc:'Rapid corrosion' }
+      ],
+      [
+        { name:'Glue Soak',       cost:140, mod:{ glueDur:+60 }, desc:'Lasts longer' },
+        { name:'Glue Splatter',   cost:1800,mod:{ pierce:+5, splash:40 }, desc:'Splatters glue' },
+        { name:'Glue Hose',       cost:3500,mod:{ rate:-50, pierce:+10 }, desc:'Streams glue' },
+        { name:'Super Glue',      cost:7000,mod:{ glueSlow:0.2, glueDur:+200 }, desc:'Nearly stops bloons' }
+      ]
+    ]
+  },
+  ninja: {
+    name:'Ninja Monkey', icon:'🥷', cost:500, color:'#222',
+    range:130, rate:35, dmg:1, pierce:1, dtype:'sharp', proj:'shuriken', speed:10, camo:true, unlock:8,
+    desc:'Throws shurikens fast. Sees camo.',
+    paths:[
+      [
+        { name:'Sharp Shurikens', cost:300, mod:{ dmg:+1 }, desc:'Sharper shurikens' },
+        { name:'Double Shot',     cost:500, mod:{ extraShots:1 }, desc:'Throws 2 at once' },
+        { name:'Bloonjitsu',      cost:2200,mod:{ extraShots:3, dmg:+1 }, desc:'5 shurikens at once' },
+        { name:'Grandmaster',     cost:9000,mod:{ extraShots:2, dmg:+2, rate:-10 }, desc:'7 deadly shurikens' }
+      ],
+      [
+        { name:'Distraction',     cost:200, mod:{ pierce:+1 }, desc:'Knocks bloons back slightly' },
+        { name:'Counter-Espionage',cost:400,mod:{ pierce:+2, dmg:+1 }, desc:'Anti-camo training' },
+        { name:'Sticky Bomb',     cost:3500,mod:{ dmg:+5, splash:30, dtype:'explosion' }, desc:'Sticks to MOABs' },
+        { name:'Master Bomber',   cost:14000,mod:{ dmg:+15, splash:+20 }, desc:'MOAB-killing bombs' }
+      ]
+    ]
+  },
+  wizard: {
+    name:'Wizard Monkey', icon:'🧙', cost:425, color:'#5a189a',
+    range:130, rate:80, dmg:1, pierce:3, dtype:'magic', proj:'magic', speed:8, unlock:10,
+    desc:'Magic bolts hit lead and ignore black immunity.',
+    paths:[
+      [
+        { name:'Guided Magic',    cost:300, mod:{ guided:true, range:+30 }, desc:'Bolts seek bloons' },
+        { name:'Arcane Mastery',  cost:700, mod:{ dmg:+1, pierce:+2, rate:-15 }, desc:'+1 dmg, faster' },
+        { name:'Arcane Spike',    cost:3500,mod:{ dmg:+5, pierce:+3 }, desc:'Devastating spikes' },
+        { name:'Archmage',        cost:14000,mod:{ dmg:+10, pierce:+5, rate:-15 }, desc:'God-tier magic' }
+      ],
+      [
+        { name:'Fireball',        cost:400, mod:{ proj:'fireball', dtype:'explosion', splash:35, dmg:+1 }, desc:'Casts fireballs' },
+        { name:'Wall of Fire',    cost:900, mod:{ rate:-15, dmg:+1 }, desc:'Fire damage over time' },
+        { name:'Dragon\'s Breath',cost:3500,mod:{ rate:-20, pierce:+3, dmg:+2 }, desc:'Breath of dragons' },
+        { name:'Summon Phoenix',  cost:6500,mod:{ rate:-30, dmg:+3, splash:+15 }, desc:'Summons fiery phoenix' }
+      ]
+    ]
+  },
+  super: {
+    name:'Super Monkey', icon:'🦸', cost:3000, color:'#d62828',
+    range:160, rate:6, dmg:1, pierce:1, dtype:'sharp', proj:'dart', speed:14, unlock:15,
+    desc:'Hyper-fast darts. Late-game powerhouse.',
+    paths:[
+      [
+        { name:'Laser Blasts',    cost:2500, mod:{ dmg:+1, dtype:'magic', proj:'laser' }, desc:'Lasers hit lead' },
+        { name:'Plasma Blasts',   cost:4500, mod:{ dmg:+2, pierce:+2, proj:'plasma' }, desc:'Plasma melts all' },
+        { name:'Sun God',         cost:25000,mod:{ dmg:+5, pierce:+3, rate:-2 }, desc:'Triple plasma' },
+        { name:'True Sun God',    cost:90000,mod:{ dmg:+15, pierce:+5, range:+40 }, desc:'GOD of monkeys' }
+      ],
+      [
+        { name:'Epic Range',      cost:1500, mod:{ range:+40 }, desc:'Massive range' },
+        { name:'Robo Monkey',     cost:9000, mod:{ extraShots:1 }, desc:'Two arms, two darts' },
+        { name:'Tech Terror',     cost:18000,mod:{ dmg:+3, rate:-2 }, desc:'High-tech weaponry' },
+        { name:'The Anti-Bloon',  cost:60000,mod:{ dmg:+20, pierce:+10 }, desc:'The bloon\'s bane' }
+      ]
+    ]
+  }
+};
+
+// Maps: each path is array of waypoints in canvas coords (900x600)
+const MAPS = [
+  { name:'Meadow', diff:'Easy', diffMult:1.0,
+    bg:'#3a7d44', accent:'#52b788',
+    path:[ {x:-30,y:300},{x:200,y:300},{x:200,y:130},{x:500,y:130},{x:500,y:470},{x:750,y:470},{x:750,y:200},{x:930,y:200} ],
+    unlock:1 },
+  { name:'Woods', diff:'Medium', diffMult:1.15,
+    bg:'#2d5016', accent:'#588157',
+    path:[ {x:-30,y:100},{x:300,y:100},{x:300,y:300},{x:100,y:300},{x:100,y:500},{x:600,y:500},{x:600,y:200},{x:800,y:200},{x:800,y:450},{x:930,y:450} ],
+    unlock:3 },
+  { name:'Desert', diff:'Medium', diffMult:1.25,
+    bg:'#c2956b', accent:'#d4a373',
+    path:[ {x:450,y:-30},{x:450,y:200},{x:200,y:200},{x:200,y:400},{x:700,y:400},{x:700,y:150},{x:850,y:150},{x:850,y:550},{x:300,y:550},{x:300,y:630} ],
+    unlock:6 },
+  { name:'Mountain', diff:'Hard', diffMult:1.4,
+    bg:'#6c757d', accent:'#adb5bd',
+    path:[ {x:-30,y:500},{x:150,y:500},{x:150,y:80},{x:400,y:80},{x:400,y:350},{x:200,y:350},{x:200,y:550},{x:600,y:550},{x:600,y:200},{x:800,y:200},{x:800,y:500},{x:930,y:500} ],
+    unlock:10 },
+  { name:'Volcano', diff:'Insane', diffMult:1.6,
+    bg:'#3a0303', accent:'#9d0208',
+    path:[ {x:-30,y:300},{x:120,y:300},{x:120,y:80},{x:780,y:80},{x:780,y:300},{x:600,y:300},{x:600,y:520},{x:300,y:520},{x:300,y:380},{x:450,y:380},{x:450,y:450},{x:930,y:450} ],
+    unlock:15 }
+];
+
+// Rounds: each round is an array of {type, count, spacing (frames)}
+function buildRounds() {
+  const r = [];
+  // Round 1-10: Basics
+  r.push([{ type:'red', count:20, spacing:30 }]);
+  r.push([{ type:'red', count:30, spacing:25 }]);
+  r.push([{ type:'red', count:20, spacing:20 },{ type:'blue', count:5, spacing:30 }]);
+  r.push([{ type:'blue', count:20, spacing:25 }]);
+  r.push([{ type:'red', count:30, spacing:18 },{ type:'blue', count:10, spacing:25 }]);
+  r.push([{ type:'blue', count:25, spacing:20 },{ type:'green', count:5, spacing:35 }]);
+  r.push([{ type:'green', count:20, spacing:25 }]);
+  r.push([{ type:'blue', count:20, spacing:15 },{ type:'green', count:15, spacing:22 }]);
+  r.push([{ type:'green', count:25, spacing:18 },{ type:'yellow', count:5, spacing:30 }]);
+  r.push([{ type:'yellow', count:20, spacing:22 }]);
+  // 11-20
+  r.push([{ type:'green', count:30, spacing:14 },{ type:'yellow', count:15, spacing:18 }]);
+  r.push([{ type:'yellow', count:30, spacing:18 },{ type:'pink', count:8, spacing:25 }]);
+  r.push([{ type:'pink', count:25, spacing:20 }]);
+  r.push([{ type:'yellow', count:30, spacing:12 },{ type:'pink', count:20, spacing:15 }]);
+  r.push([{ type:'pink', count:35, spacing:14 },{ type:'black', count:5, spacing:30 }]);
+  r.push([{ type:'black', count:15, spacing:25 },{ type:'white', count:15, spacing:25 }]);
+  r.push([{ type:'pink', count:40, spacing:12 },{ type:'black', count:10, spacing:18 },{ type:'white', count:10, spacing:18 }]);
+  r.push([{ type:'lead', count:10, spacing:30 }]);
+  r.push([{ type:'lead', count:15, spacing:22 },{ type:'pink', count:30, spacing:14 }]);
+  r.push([{ type:'zebra', count:15, spacing:25 }]);
+  // 21-30
+  r.push([{ type:'lead', count:20, spacing:18 },{ type:'zebra', count:15, spacing:20 }]);
+  r.push([{ type:'rainbow', count:10, spacing:30 }]);
+  r.push([{ type:'zebra', count:20, spacing:18 },{ type:'rainbow', count:15, spacing:22 }]);
+  r.push([{ type:'rainbow', count:25, spacing:18 },{ type:'lead', count:15, spacing:20 }]);
+  r.push([{ type:'ceramic', count:8, spacing:35 }]);
+  r.push([{ type:'rainbow', count:30, spacing:14 },{ type:'ceramic', count:6, spacing:30 }]);
+  r.push([{ type:'ceramic', count:15, spacing:25 }]);
+  r.push([{ type:'lead', count:30, spacing:14 },{ type:'ceramic', count:12, spacing:22 }]);
+  r.push([{ type:'rainbow', count:40, spacing:10 },{ type:'ceramic', count:15, spacing:20 }]);
+  r.push([{ type:'moab', count:1, spacing:60 }]);
+  // 31-40
+  r.push([{ type:'ceramic', count:20, spacing:18 },{ type:'pink', count:50, spacing:8 }]);
+  r.push([{ type:'moab', count:2, spacing:120 },{ type:'rainbow', count:20, spacing:18 }]);
+  r.push([{ type:'ceramic', count:25, spacing:15 }]);
+  r.push([{ type:'moab', count:3, spacing:90 }]);
+  r.push([{ type:'ceramic', count:30, spacing:12 },{ type:'moab', count:2, spacing:150 }]);
+  r.push([{ type:'rainbow', count:60, spacing:8 },{ type:'ceramic', count:25, spacing:14 }]);
+  r.push([{ type:'moab', count:5, spacing:80 }]);
+  r.push([{ type:'bfb', count:1, spacing:60 }]);
+  r.push([{ type:'moab', count:4, spacing:80 },{ type:'ceramic', count:30, spacing:12 }]);
+  r.push([{ type:'bfb', count:2, spacing:200 },{ type:'moab', count:3, spacing:100 }]);
+  // 41-50
+  r.push([{ type:'ceramic', count:50, spacing:10 },{ type:'moab', count:6, spacing:60 }]);
+  r.push([{ type:'bfb', count:3, spacing:150 }]);
+  r.push([{ type:'moab', count:10, spacing:50 }]);
+  r.push([{ type:'bfb', count:4, spacing:120 },{ type:'ceramic', count:40, spacing:12 }]);
+  r.push([{ type:'rainbow', count:100, spacing:6 },{ type:'moab', count:8, spacing:60 }]);
+  r.push([{ type:'bfb', count:5, spacing:90 },{ type:'moab', count:6, spacing:60 }]);
+  r.push([{ type:'ceramic', count:80, spacing:8 },{ type:'bfb', count:4, spacing:90 }]);
+  r.push([{ type:'zomg', count:1, spacing:60 }]);
+  r.push([{ type:'bfb', count:6, spacing:80 },{ type:'moab', count:10, spacing:40 }]);
+  r.push([{ type:'zomg', count:2, spacing:200 },{ type:'bfb', count:6, spacing:80 },{ type:'moab', count:10, spacing:40 }]);
+  return r;
+}
+const ROUNDS = buildRounds();
+
+const ACHIEVEMENTS = [
+  { id:'firstwin',   name:'First Victory',     desc:'Complete any map',          icon:'🏆', check:s=>s.mapsBeaten.length>=1 },
+  { id:'win5',       name:'Veteran',           desc:'Complete 5 maps',           icon:'⭐', check:s=>s.totalWins>=5 },
+  { id:'win20',      name:'Champion',          desc:'Complete 20 maps',          icon:'👑', check:s=>s.totalWins>=20 },
+  { id:'pop100',     name:'Popper',            desc:'Pop 100 bloons',            icon:'🎈', check:s=>s.totalPops>=100 },
+  { id:'pop1000',    name:'Pop Master',        desc:'Pop 1,000 bloons',          icon:'💥', check:s=>s.totalPops>=1000 },
+  { id:'pop10k',     name:'Pop God',           desc:'Pop 10,000 bloons',         icon:'🌟', check:s=>s.totalPops>=10000 },
+  { id:'moab1',      name:'MOAB Slayer',       desc:'Defeat your first MOAB',    icon:'🚀', check:s=>s.moabsDestroyed>=1 },
+  { id:'bfb1',       name:'BFB Buster',        desc:'Defeat a BFB',              icon:'💀', check:s=>s.bfbsDestroyed>=1 },
+  { id:'zomg1',      name:'ZOMG Conqueror',    desc:'Defeat a ZOMG',             icon:'⚡', check:s=>s.zomgsDestroyed>=1 },
+  { id:'lvl5',       name:'Rookie',            desc:'Reach level 5',             icon:'📈', check:s=>s.level>=5 },
+  { id:'lvl15',      name:'Experienced',       desc:'Reach level 15',            icon:'📊', check:s=>s.level>=15 },
+  { id:'lvl30',      name:'Master',            desc:'Reach level 30',            icon:'🎓', check:s=>s.level>=30 },
+  { id:'r25',        name:'Quarter Century',   desc:'Reach round 25',            icon:'🌊', check:s=>s.highestRound>=25 },
+  { id:'r40',        name:'Endgame',           desc:'Reach round 40',            icon:'🌋', check:s=>s.highestRound>=40 },
+  { id:'r50',        name:'The Final Wave',    desc:'Beat round 50',             icon:'🏔️', check:s=>s.highestRound>=50 },
+  { id:'unlock5',    name:'Tower Collector',   desc:'Unlock 5 towers',           icon:'🗼', check:s=>unlockedTowerCount(s)>=5 },
+  { id:'unlockall',  name:'Full Arsenal',      desc:'Unlock all towers',         icon:'🎖️', check:s=>unlockedTowerCount(s)>=10 },
+  { id:'super',      name:'Super!',            desc:'Place a Super Monkey',      icon:'🦸', check:s=>s.placedTypes.includes('super') },
+  { id:'maxupg',     name:'Tier 4',            desc:'Buy a Tier 4 upgrade',      icon:'⚡', check:s=>s.maxTier>=4 },
+  { id:'rich',       name:'Loaded',            desc:'Have $10,000 at once',      icon:'💎', check:s=>s.maxMoney>=10000 },
+  { id:'flawless',   name:'Flawless',          desc:'Win with 100 lives',        icon:'✨', check:s=>s.flawlessWins>=1 },
+  { id:'allmaps',    name:'World Tour',        desc:'Beat all 5 maps',           icon:'🗺️', check:s=>s.mapsBeaten.length>=5 },
+  { id:'volcano',    name:'Volcano King',      desc:'Beat the Volcano map',      icon:'🌋', check:s=>s.mapsBeaten.includes('Volcano') },
+  { id:'speedrun',   name:'Speed Demon',       desc:'Use 3× speed',              icon:'⚡', check:s=>s.usedSpeed3 },
+  { id:'tower20',    name:'Build & Conquer',   desc:'Place 20 towers in one game',icon:'🏗️',check:s=>s.maxTowersOnce>=20 }
+];
+
+function unlockedTowerCount(s) {
+  return Object.keys(TOWERS).filter(k => s.level >= TOWERS[k].unlock).length;
+}
+
+//══════════════════════════════════════════════════════════════════════
+// PERSISTENT STATE
+//══════════════════════════════════════════════════════════════════════
+const SAVE_KEY = 'btd-save-v1';
+let save = loadSave();
+function loadSave() {
+  try {
+    const j = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (j) return Object.assign(defaultSave(), j);
+  } catch(e){}
+  return defaultSave();
+}
+function defaultSave() {
+  return {
+    xp:0, level:1, totalPops:0, totalWins:0, highestRound:0,
+    mapsBeaten:[], achievements:[], placedTypes:[], maxTier:0, maxMoney:0,
+    moabsDestroyed:0, bfbsDestroyed:0, zomgsDestroyed:0,
+    flawlessWins:0, usedSpeed3:false, maxTowersOnce:0
+  };
+}
+function persistSave() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+
+const XP_PER_LEVEL = lvl => 80 + lvl*40;
+function addXP(amt) {
+  save.xp += amt;
+  while (save.xp >= XP_PER_LEVEL(save.level)) {
+    save.xp -= XP_PER_LEVEL(save.level);
+    save.level++;
+    toast(`Level Up! Reached Level ${save.level}`, 'xp');
+    checkUnlocks();
+  }
+  updateXP();
+  checkAchievements();
+}
+function checkUnlocks() {
+  for (const k in TOWERS) {
+    if (TOWERS[k].unlock === save.level) {
+      toast(`Unlocked: ${TOWERS[k].name}!`, 'xp');
+    }
+  }
+}
+
+//══════════════════════════════════════════════════════════════════════
+// GAME STATE (per run)
+//══════════════════════════════════════════════════════════════════════
+let G;
+function newGame(map) {
+  G = {
+    map: map,
+    money: 650, lives: 100, round: 0,
+    inRound: false, gameOver: false, won: false,
+    speed: 1, paused: false,
+    towers: [], bloons: [], projs: [], fx: [],
+    spawnQueue: [], spawnTimer: 0,
+    selected: null, placing: null, placeValid: false,
+    cursorX:0, cursorY:0,
+    pathLen: 0, pathSegs: [],
+    runStats: { popsThisRun:0 }
+  };
+  // precompute path segments and total length
+  let acc = 0;
+  for (let i=0;i<map.path.length-1;i++) {
+    const a = map.path[i], b = map.path[i+1];
+    const dx = b.x-a.x, dy = b.y-a.y, len = Math.hypot(dx,dy);
+    G.pathSegs.push({ a, b, len, accStart:acc });
+    acc += len;
+  }
+  G.pathLen = acc;
+}
+
+function pointAtDist(d) {
+  if (d <= 0) return { x: G.pathSegs[0].a.x, y: G.pathSegs[0].a.y, ang:0 };
+  for (const s of G.pathSegs) {
+    if (d <= s.accStart + s.len) {
+      const t = (d - s.accStart) / s.len;
+      return { x: s.a.x + (s.b.x-s.a.x)*t, y: s.a.y + (s.b.y-s.a.y)*t,
+               ang: Math.atan2(s.b.y-s.a.y, s.b.x-s.a.x) };
+    }
+  }
+  const last = G.pathSegs[G.pathSegs.length-1];
+  return { x:last.b.x, y:last.b.y, ang:0 };
+}
+
+//══════════════════════════════════════════════════════════════════════
+// DOM REFS
+//══════════════════════════════════════════════════════════════════════
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const moneyEl = document.getElementById('money'), livesEl = document.getElementById('lives');
+const roundEl = document.getElementById('round'), startBtn = document.getElementById('startBtn');
+const lvlEl = document.getElementById('lvl'), xpfill = document.getElementById('xpfill'), xptxt = document.getElementById('xptxt');
+const towerListEl = document.getElementById('towerList'), sidepanel = document.getElementById('sidepanel');
+const tooltip = document.getElementById('tooltip');
+
+//══════════════════════════════════════════════════════════════════════
+// UI
+//══════════════════════════════════════════════════════════════════════
+function renderTowerList() {
+  towerListEl.innerHTML = '';
+  for (const k in TOWERS) {
+    const t = TOWERS[k];
+    const locked = save.level < t.unlock;
+    const cant = G && G.money < t.cost;
+    const div = document.createElement('div');
+    div.className = 'tower-card' + (locked?' locked':'') + (!locked && cant?' cant':'')
+                  + (G && G.placing===k ? ' selected':'');
+    div.innerHTML = `
+      <div class="tower-icon" style="background:${t.color}">${t.icon}</div>
+      <div class="tower-info">
+        <div class="n">${t.name}</div>
+        ${locked ? `<div class="lock-tag">🔒 Lv ${t.unlock}</div>`
+                 : `<div class="c">$${t.cost}</div><div class="d">${t.desc}</div>`}
+      </div>`;
+    if (!locked) {
+      div.onclick = () => {
+        if (G.placing === k) G.placing = null;
+        else G.placing = k;
+        G.selected = null;
+        renderTowerList();
+        renderSidepanel();
+      };
+    }
+    towerListEl.appendChild(div);
+  }
+}
+
+function renderSidepanel() {
+  if (!G.selected) { sidepanel.classList.remove('open'); sidepanel.innerHTML=''; return; }
+  sidepanel.classList.add('open');
+  const t = G.selected;
+  const def = TOWERS[t.type];
+  const eff = effectiveStats(t);
+  let html = `<div class="ttitle">${def.name}</div>
+    <div class="stats-mini">
+      Damage: <b>${eff.dmg}</b> · Pierce: <b>${eff.pierce}</b><br>
+      Range: <b>${Math.round(eff.range)}</b> · Rate: <b>${(60/eff.rate).toFixed(2)}/s</b><br>
+      Type: <b>${eff.dtype}</b>${eff.camo?' · 🔍 sees camo':''}
+    </div>
+    <div class="target-row">`;
+  for (const m of ['First','Last','Strong','Close']) {
+    html += `<div class="target-btn ${t.targetMode===m?'active':''}" data-target="${m}">${m}</div>`;
+  }
+  html += `</div>`;
+  for (let p=0; p<2; p++) {
+    html += `<div class="upg-row"><div class="label">Path ${p+1}</div><div class="upg-tiers">`;
+    for (let i=0; i<def.paths[p].length; i++) {
+      const u = def.paths[p][i];
+      const bought = t.upgrades[p] > i;
+      const otherFull = (t.upgrades[1-p] >= 3) && i >= 2;
+      const canBuy = !bought && t.upgrades[p] === i && !otherFull && G.money >= u.cost;
+      const lockedTier = !bought && t.upgrades[p] !== i;
+      const cls = bought?'bought':(lockedTier?'locked':(otherFull?'locked':''));
+      html += `<div class="upg-tier ${cls}" data-path="${p}" data-tier="${i}" title="${u.desc}">
+        <b>${u.name}</b><br><span class="cost">$${u.cost}</span></div>`;
+    }
+    html += `</div></div>`;
+  }
+  const sellVal = Math.floor(t.totalSpent * 0.7);
+  html += `<button class="sell-btn" id="sellBtn">Sell ($${sellVal})</button>`;
+  sidepanel.innerHTML = html;
+  sidepanel.querySelectorAll('.target-btn').forEach(b => b.onclick = () => {
+    t.targetMode = b.dataset.target; renderSidepanel();
+  });
+  sidepanel.querySelectorAll('.upg-tier').forEach(b => b.onclick = () => {
+    const p = +b.dataset.path, tier = +b.dataset.tier;
+    if (t.upgrades[p] !== tier) return;
+    if (t.upgrades[1-p] >= 3 && tier >= 2) return;
+    const u = def.paths[p][tier];
+    if (G.money < u.cost) return;
+    G.money -= u.cost; t.totalSpent += u.cost; t.upgrades[p]++;
+    if (tier+1 > save.maxTier) save.maxTier = tier+1;
+    addXP(15 + tier*10);
+    persistSave(); checkAchievements();
+    updateMoney(); renderSidepanel(); renderTowerList();
+  });
+  sidepanel.querySelector('#sellBtn').onclick = () => {
+    G.money += sellVal;
+    G.towers = G.towers.filter(x => x !== t);
+    G.selected = null;
+    updateMoney(); renderSidepanel(); renderTowerList();
+  };
+}
+
+function effectiveStats(t) {
+  const def = TOWERS[t.type];
+  const s = { range:def.range, rate:def.rate, dmg:def.dmg, pierce:def.pierce,
+              dtype:def.dtype, proj:def.proj, speed:def.speed, splash:def.splash||0,
+              shots:def.shots||1, extraShots:0, camo:def.camo||false,
+              freeze:def.freeze||0, slow:0, canFreezeLead:false, shards:false,
+              guided:false, glueDmg:0, glueDur:def.glueDur||0, glueSlow:def.glueSlow||1,
+              stuns:false };
+  for (let p=0; p<2; p++) {
+    for (let i=0; i<t.upgrades[p]; i++) {
+      const m = def.paths[p][i].mod;
+      for (const k in m) {
+        if (typeof m[k] === 'number' && (k in s) && typeof s[k] === 'number') s[k] += m[k];
+        else s[k] = m[k];
+      }
+    }
+  }
+  if (s.rate < 4) s.rate = 4;
+  return s;
+}
+
+function updateMoney() { moneyEl.textContent = G.money; if (G.money>save.maxMoney) save.maxMoney = G.money; }
+function updateLives() { livesEl.textContent = G.lives; }
+function updateRound() { roundEl.textContent = G.round; }
+function updateXP() {
+  lvlEl.textContent = save.level;
+  const need = XP_PER_LEVEL(save.level);
+  xptxt.textContent = `${save.xp}/${need}`;
+  xpfill.style.width = (save.xp/need*100)+'%';
+}
+function toast(msg, kind='') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 3000);
+}
+
+//══════════════════════════════════════════════════════════════════════
+// GAME LOGIC
+//══════════════════════════════════════════════════════════════════════
+function placeTower(x, y) {
+  if (!G.placing) return;
+  const def = TOWERS[G.placing];
+  if (G.money < def.cost) return;
+  if (!validPlacement(x, y, 22)) return;
+  const t = {
+    type: G.placing, x, y, cooldown: 0, totalSpent: def.cost,
+    upgrades: [0,0], targetMode:'First', angle:0, animFrame:0
+  };
+  G.towers.push(t);
+  G.money -= def.cost;
+  if (!save.placedTypes.includes(G.placing)) save.placedTypes.push(G.placing);
+  if (G.towers.length > save.maxTowersOnce) save.maxTowersOnce = G.towers.length;
+  G.placing = null;
+  G.selected = t;
+  addXP(5);
+  updateMoney(); renderTowerList(); renderSidepanel();
+  persistSave(); checkAchievements();
+}
+
+function validPlacement(x, y, r) {
+  if (x<r || y<r || x>cv.width-r || y>cv.height-r) return false;
+  // check distance from path
+  for (const s of G.pathSegs) {
+    if (distToSeg(x,y,s.a.x,s.a.y,s.b.x,s.b.y) < 28) return false;
+  }
+  // check overlap with other towers
+  for (const t of G.towers) {
+    if (Math.hypot(t.x-x, t.y-y) < r+18) return false;
+  }
+  return true;
+}
+
+function distToSeg(px,py,ax,ay,bx,by) {
+  const dx = bx-ax, dy = by-ay, len2 = dx*dx+dy*dy;
+  if (len2 === 0) return Math.hypot(px-ax,py-ay);
+  let t = ((px-ax)*dx + (py-ay)*dy)/len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+
+function startRound() {
+  if (G.inRound || G.gameOver) return;
+  G.round++;
+  if (G.round > ROUNDS.length) { winGame(); return; }
+  const def = ROUNDS[G.round-1];
+  G.spawnQueue = [];
+  for (const grp of def) {
+    for (let i=0; i<grp.count; i++) G.spawnQueue.push({ type:grp.type, delay: i*grp.spacing });
+  }
+  // apply map difficulty
+  G.inRound = true;
+  G.spawnTimer = 0;
+  startBtn.disabled = true;
+  startBtn.textContent = 'Round ' + G.round;
+  updateRound();
+}
+
+function spawnBloon(type) {
+  const def = BLOONS[type];
+  // boss bloons take HP scaling for difficulty
+  const hpMult = G.map.diffMult;
+  const b = {
+    type, hp: Math.ceil(def.hp * hpMult),
+    maxHp: Math.ceil(def.hp * hpMult),
+    speed: def.speed * 0.85,
+    progress: 0,
+    x: 0, y: 0, ang: 0,
+    frozen: 0, glued: 0, glueDmg: 0,
+    rainbowOff: Math.random()*Math.PI*2,
+    alive: true
+  };
+  const p = pointAtDist(0);
+  b.x = p.x; b.y = p.y;
+  G.bloons.push(b);
+}
+
+function updateBloons() {
+  for (const b of G.bloons) {
+    if (!b.alive) continue;
+    let spd = b.speed;
+    if (b.frozen > 0) { b.frozen--; spd = 0; }
+    else if (b.glued > 0) { b.glued--; spd *= b.glueSlowFactor || 0.5;
+      if (b.glueDmg > 0 && (b.glued % 30) === 0) damageBloon(b, b.glueDmg, 'glue', null);
+    }
+    b.progress += spd;
+    const p = pointAtDist(b.progress);
+    b.x = p.x; b.y = p.y; b.ang = p.ang;
+    if (b.progress >= G.pathLen) {
+      const dmg = BLOONS[b.type].boss ? Math.min(b.hp, 20) : b.hp;
+      G.lives -= dmg;
+      b.alive = false;
+      updateLives();
+      if (G.lives <= 0) loseGame();
+    }
+  }
+  G.bloons = G.bloons.filter(b => b.alive);
+}
+
+function damageBloon(b, amt, dtype, source) {
+  const def = BLOONS[b.type];
+  if (def.immune.includes(dtype)) return false;
+  if (dtype === 'sharp' && def.immune.includes('sharp')) return false;
+  // ice cannot freeze most things
+  b.hp -= amt;
+  if (b.hp <= 0) {
+    popBloon(b, source);
+    return true;
+  }
+  return false;
+}
+
+function popBloon(b, source) {
+  if (!b.alive) return;
+  b.alive = false;
+  const def = BLOONS[b.type];
+  G.money += def.cash;
+  G.runStats.popsThisRun++;
+  save.totalPops++;
+  if (def.boss) {
+    if (b.type==='moab') save.moabsDestroyed++;
+    if (b.type==='bfb') save.bfbsDestroyed++;
+    if (b.type==='zomg') save.zomgsDestroyed++;
+  }
+  addXP(def.boss ? Math.floor(def.cash/10) : 1);
+  // pop fx
+  G.fx.push({ kind:'pop', x:b.x, y:b.y, color:def.color==='rainbow'?'#ff70a6':def.color, life:18, max:18 });
+  // spawn children
+  if (def.child) {
+    const spawnCount = def.count || 2;
+    for (let i=0; i<spawnCount; i++) {
+      const childDef = BLOONS[def.child];
+      const child = {
+        type: def.child,
+        hp: childDef.hp,
+        maxHp: childDef.hp,
+        speed: childDef.speed * 0.85,
+        progress: Math.max(0, b.progress - i*4),
+        x:b.x, y:b.y, ang:0,
+        frozen:0, glued:0, glueDmg:0,
+        rainbowOff: Math.random()*Math.PI*2,
+        alive:true
+      };
+      G.bloons.push(child);
+    }
+  }
+  updateMoney();
+}
+
+//══════════════════════════════════════════════════════════════════════
+// TOWER UPDATES
+//══════════════════════════════════════════════════════════════════════
+function updateTowers() {
+  for (const t of G.towers) {
+    const eff = effectiveStats(t);
+    if (t.cooldown > 0) t.cooldown--;
+    t.animFrame++;
+    // Find target
+    let target = null;
+    let bestVal = (t.targetMode==='Last' ? Infinity : -Infinity);
+    for (const b of G.bloons) {
+      if (!b.alive) continue;
+      const def = BLOONS[b.type];
+      // sharp dmg can't hit lead, explosion can't hit black, ice can't affect white
+      if (eff.dtype === 'sharp' && def.immune.includes('sharp')) continue;
+      if (eff.dtype === 'explosion' && def.immune.includes('explosion')) continue;
+      if (eff.dtype === 'ice' && def.immune.includes('ice')) continue;
+      if (b.x < 0 || b.x > cv.width || b.y < 0 || b.y > cv.height) {
+        if (eff.range < 9000) continue;
+      }
+      const d = Math.hypot(t.x - b.x, t.y - b.y);
+      if (d > eff.range) continue;
+      let v;
+      if (t.targetMode === 'First')  v = b.progress;
+      if (t.targetMode === 'Last')   v = -b.progress;
+      if (t.targetMode === 'Strong') v = b.hp + (def.boss?10000:0);
+      if (t.targetMode === 'Close')  v = -d;
+      if (v > bestVal) { bestVal = v; target = b; }
+    }
+    if (target && t.cooldown <= 0) {
+      t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+      shoot(t, eff, target);
+      t.cooldown = eff.rate;
+    } else if (target) {
+      t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+    }
+  }
+}
+
+function shoot(t, eff, target) {
+  const def = TOWERS[t.type];
+  // Tack shooter style — multiple shots in directions
+  if (def.proj === 'tack') {
+    const n = eff.shots;
+    for (let i=0; i<n; i++) {
+      const a = (Math.PI*2/n)*i;
+      G.projs.push(makeProj(t, eff, a, null));
+    }
+    return;
+  }
+  // Sniper: instant hit
+  if (def.proj === 'bullet') {
+    damageBloon(target, eff.dmg, eff.dtype, t);
+    G.fx.push({ kind:'line', x1:t.x, y1:t.y, x2:target.x, y2:target.y, life:6, max:6, color:'#fff' });
+    G.fx.push({ kind:'spark', x:target.x, y:target.y, color:'#ffec66', life:14, max:14 });
+    return;
+  }
+  // Ice nova: hit all in range
+  if (def.proj === 'frost') {
+    const all = G.bloons.filter(b => b.alive && Math.hypot(b.x-t.x, b.y-t.y) <= eff.splash);
+    for (const b of all) {
+      const bd = BLOONS[b.type];
+      if (bd.immune.includes('ice') && !(eff.canFreezeLead && b.type==='lead')) continue;
+      if (bd.boss) { damageBloon(b, eff.dmg, eff.dtype, t); continue; }
+      damageBloon(b, eff.dmg, eff.dtype, t);
+      if (b.alive) {
+        b.frozen = Math.max(b.frozen, eff.freeze);
+        if (eff.slow) { b.glued = Math.max(b.glued, eff.freeze*2); b.glueSlowFactor = eff.slow; }
+      }
+    }
+    G.fx.push({ kind:'circle', x:t.x, y:t.y, r:eff.splash, color:'#48cae4', life:25, max:25 });
+    return;
+  }
+  // Default projectile (with possible extra shots fanning)
+  const n = 1 + (eff.extraShots||0);
+  const baseAng = Math.atan2(target.y - t.y, target.x - t.x);
+  const spread = 0.18;
+  for (let i=0; i<n; i++) {
+    const a = baseAng + (n>1 ? (i - (n-1)/2)*spread : 0);
+    G.projs.push(makeProj(t, eff, a, eff.guided?target:null));
+  }
+}
+
+function makeProj(t, eff, ang, guided) {
+  return {
+    x:t.x, y:t.y, vx: Math.cos(ang)*eff.speed, vy: Math.sin(ang)*eff.speed,
+    life: 75, dmg: eff.dmg, pierce: eff.pierce, dtype: eff.dtype,
+    proj: eff.proj, splash: eff.splash, ang,
+    guided, target: guided, hits: new Set(),
+    glueDmg: eff.glueDmg, glueDur: eff.glueDur, glueSlow: eff.glueSlow,
+    freeze: eff.freeze, slow: eff.slow, shards: eff.shards, source:t,
+    canFreezeLead: eff.canFreezeLead, stuns: eff.stuns
+  };
+}
+
+function updateProjectiles() {
+  for (const p of G.projs) {
+    if (p.life <= 0) continue;
+    if (p.guided && p.target && p.target.alive) {
+      const ang = Math.atan2(p.target.y - p.y, p.target.x - p.x);
+      const sp = Math.hypot(p.vx, p.vy);
+      p.vx = Math.cos(ang)*sp; p.vy = Math.sin(ang)*sp;
+    }
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if (p.x<-30||p.x>cv.width+30||p.y<-30||p.y>cv.height+30) p.life = 0;
+    // Boomerang curl: simple sine deflection
+    if (p.proj === 'boomer') {
+      const t = (75 - p.life) / 75;
+      const curl = Math.sin(t*Math.PI)*0.06;
+      const ang2 = Math.atan2(p.vy, p.vx) + curl;
+      const sp = Math.hypot(p.vx, p.vy);
+      p.vx = Math.cos(ang2)*sp; p.vy = Math.sin(ang2)*sp;
+      p.ang = ang2;
+    }
+    // collisions
+    for (const b of G.bloons) {
+      if (!b.alive || p.pierce <= 0 || p.life <= 0) continue;
+      if (p.hits.has(b)) continue;
+      const r = BLOONS[b.type].r + 4;
+      if (Math.hypot(p.x-b.x, p.y-b.y) <= r) {
+        p.hits.add(b); p.pierce--;
+        // explosion: AoE
+        if (p.proj === 'bomb' || p.proj === 'fireball') {
+          for (const b2 of G.bloons) {
+            if (!b2.alive) continue;
+            if (Math.hypot(b2.x-b.x, b2.y-b.y) <= p.splash) {
+              const def2 = BLOONS[b2.type];
+              if (def2.immune.includes('explosion')) continue;
+              damageBloon(b2, p.dmg, 'explosion', p.source);
+              if (p.stuns && def2.boss && b2.alive) b2.frozen = Math.max(b2.frozen, 30);
+            }
+          }
+          G.fx.push({ kind:'boom', x:b.x, y:b.y, r:p.splash, color:'#ff9500', life:20, max:20 });
+          p.life = 0; break;
+        } else if (p.proj === 'glue') {
+          b.glued = Math.max(b.glued, p.glueDur);
+          b.glueSlowFactor = p.glueSlow;
+          if (p.glueDmg > 0) b.glueDmg = Math.max(b.glueDmg, p.glueDmg);
+          G.fx.push({ kind:'pop', x:b.x, y:b.y, color:'#80b918', life:14, max:14 });
+          if (p.splash > 0) {
+            for (const b2 of G.bloons) {
+              if (!b2.alive || b2===b) continue;
+              if (Math.hypot(b2.x-b.x, b2.y-b.y) <= p.splash) {
+                b2.glued = Math.max(b2.glued, p.glueDur);
+                b2.glueSlowFactor = p.glueSlow;
+              }
+            }
+          }
+          p.life = 0; break;
+        } else {
+          damageBloon(b, p.dmg, p.dtype, p.source);
+          G.fx.push({ kind:'spark', x:b.x, y:b.y, color:'#fff', life:8, max:8 });
+        }
+        if (p.pierce <= 0) p.life = 0;
+      }
+    }
+  }
+  G.projs = G.projs.filter(p => p.life > 0);
+}
+
+function updateFX() {
+  for (const f of G.fx) f.life--;
+  G.fx = G.fx.filter(f => f.life > 0);
+}
+
+//══════════════════════════════════════════════════════════════════════
+// DRAW
+//══════════════════════════════════════════════════════════════════════
+function draw() {
+  // background
+  ctx.fillStyle = G.map.bg; ctx.fillRect(0,0,cv.width,cv.height);
+  // accent decorations
+  drawDecorations();
+  // path
+  drawPath();
+  // placement preview
+  if (G.placing) drawPlacementPreview();
+  // selected ring
+  if (G.selected) {
+    const eff = effectiveStats(G.selected);
+    ctx.strokeStyle='rgba(255,255,255,.5)';
+    ctx.lineWidth=2; ctx.setLineDash([5,5]);
+    ctx.beginPath(); ctx.arc(G.selected.x, G.selected.y, eff.range, 0, Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // towers
+  for (const t of G.towers) drawTower(t);
+  // projectiles
+  for (const p of G.projs) drawProj(p);
+  // bloons
+  for (const b of G.bloons) drawBloon(b);
+  // fx
+  for (const f of G.fx) drawFX(f);
+  // overlays
+  if (G.gameOver) drawOverlay(G.won ? 'VICTORY!' : 'GAME OVER', G.won ? '#06d6a0' : '#ef476f');
+}
+
+function drawDecorations() {
+  // simple textured spots
+  ctx.fillStyle = G.map.accent;
+  for (let i=0; i<40; i++) {
+    const sx = (i*97 % cv.width), sy = ((i*173) % cv.height);
+    ctx.beginPath(); ctx.arc(sx, sy, 8 + (i%4)*3, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function drawPath() {
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 38; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(G.map.path[0].x, G.map.path[0].y);
+  for (let i=1; i<G.map.path.length; i++) ctx.lineTo(G.map.path[i].x, G.map.path[i].y);
+  ctx.stroke();
+  ctx.strokeStyle = '#8b6f4e';
+  ctx.lineWidth = 32;
+  ctx.beginPath();
+  ctx.moveTo(G.map.path[0].x, G.map.path[0].y);
+  for (let i=1; i<G.map.path.length; i++) ctx.lineTo(G.map.path[i].x, G.map.path[i].y);
+  ctx.stroke();
+}
+
+function drawPlacementPreview() {
+  const def = TOWERS[G.placing];
+  const x = G.cursorX, y = G.cursorY;
+  const valid = validPlacement(x,y,22) && G.money >= def.cost;
+  G.placeValid = valid;
+  ctx.strokeStyle = valid ? 'rgba(6,214,160,0.8)' : 'rgba(239,71,111,0.8)';
+  ctx.fillStyle   = valid ? 'rgba(6,214,160,0.15)' : 'rgba(239,71,111,0.15)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, def.range, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  drawTowerSymbol(def, x, y, 0);
+}
+
+function drawTower(t) {
+  const def = TOWERS[t.type];
+  drawTowerSymbol(def, t.x, t.y, t.angle);
+  // upgrade tier dots
+  const total = t.upgrades[0] + t.upgrades[1];
+  if (total > 0) {
+    ctx.fillStyle = '#ffd166';
+    for (let i=0; i<total && i<8; i++) {
+      ctx.beginPath();
+      ctx.arc(t.x - 14 + i*4, t.y + 18, 2, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawTowerSymbol(def, x, y, ang) {
+  ctx.save();
+  ctx.translate(x, y);
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(2,3,20,0,Math.PI*2); ctx.fill();
+  // base
+  ctx.fillStyle = def.color;
+  ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.stroke();
+  // barrel (rotates)
+  ctx.rotate(ang);
+  ctx.fillStyle='#222';
+  ctx.fillRect(8, -3, 14, 6);
+  // icon
+  ctx.rotate(-ang);
+  ctx.fillStyle='#fff'; ctx.font='bold 16px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(def.icon, 0, 0);
+  ctx.restore();
+}
+
+function drawBloon(b) {
+  const def = BLOONS[b.type];
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,.25)';
+  ctx.beginPath(); ctx.ellipse(2,4,def.r*0.9,def.r*0.7,0,0,Math.PI*2); ctx.fill();
+  // body
+  let col = def.color;
+  if (col === 'rainbow') {
+    const off = (Date.now()/200 + b.rainbowOff*30) % 360;
+    col = `hsl(${off},80%,60%)`;
+  }
+  // boss bloons drawn larger and rectangular-ish
+  if (def.boss) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(0,0,def.r,def.r*0.75,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = def.stroke; ctx.lineWidth=3; ctx.stroke();
+    // label
+    ctx.fillStyle='#fff'; ctx.font='bold 12px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(def.name, 0, 0);
+    // hp bar
+    const w = def.r*2;
+    ctx.fillStyle='#000'; ctx.fillRect(-w/2, -def.r-10, w, 5);
+    ctx.fillStyle='#06d6a0'; ctx.fillRect(-w/2, -def.r-10, w*(b.hp/b.maxHp), 5);
+  } else {
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(0,0,def.r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = def.stroke; ctx.lineWidth=2; ctx.stroke();
+    // shine
+    ctx.fillStyle='rgba(255,255,255,.5)';
+    ctx.beginPath(); ctx.arc(-def.r/3, -def.r/3, def.r/3.5, 0, Math.PI*2); ctx.fill();
+    // string
+    ctx.strokeStyle='#222'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(0, def.r); ctx.lineTo(-2, def.r+8); ctx.stroke();
+  }
+  // status overlays
+  if (b.frozen > 0) {
+    ctx.fillStyle='rgba(173,232,244,.5)';
+    ctx.beginPath(); ctx.arc(0,0,def.r+2,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#48cae4'; ctx.stroke();
+  } else if (b.glued > 0) {
+    ctx.fillStyle='rgba(128,185,24,.5)';
+    ctx.beginPath(); ctx.arc(0,0,def.r+2,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawProj(p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.ang || Math.atan2(p.vy, p.vx));
+  if (p.proj === 'dart') {
+    ctx.fillStyle='#5d4037';
+    ctx.fillRect(-8, -1, 14, 2);
+    ctx.fillStyle='#bbb';
+    ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(4,-3); ctx.lineTo(4,3); ctx.fill();
+  } else if (p.proj === 'tack') {
+    ctx.fillStyle='#ddd';
+    ctx.beginPath(); ctx.moveTo(0,-4); ctx.lineTo(6,0); ctx.lineTo(0,4); ctx.lineTo(-6,0); ctx.closePath(); ctx.fill();
+  } else if (p.proj === 'boomer') {
+    ctx.strokeStyle='#fff'; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(0,0,8, Math.PI*0.2, Math.PI*1.2); ctx.stroke();
+  } else if (p.proj === 'bomb') {
+    ctx.fillStyle='#222';
+    ctx.beginPath(); ctx.arc(0,0,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ff6b35';
+    ctx.beginPath(); ctx.arc(4,-4,2,0,Math.PI*2); ctx.fill();
+  } else if (p.proj === 'glue') {
+    ctx.fillStyle='#80b918';
+    ctx.beginPath(); ctx.arc(0,0,5,0,Math.PI*2); ctx.fill();
+  } else if (p.proj === 'shuriken') {
+    ctx.fillStyle='#ddd';
+    for (let i=0; i<4; i++) {
+      ctx.rotate(Math.PI/2);
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(8,-2); ctx.lineTo(8,2); ctx.fill();
+    }
+  } else if (p.proj === 'magic') {
+    ctx.fillStyle='#b5179e';
+    ctx.beginPath(); ctx.arc(0,0,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,200,255,.7)';
+    ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill();
+  } else if (p.proj === 'fireball') {
+    ctx.fillStyle='#ff6b35';
+    ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ffec66';
+    ctx.beginPath(); ctx.arc(0,0,4,0,Math.PI*2); ctx.fill();
+  } else if (p.proj === 'laser') {
+    ctx.strokeStyle='#ff0066'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(12,0); ctx.stroke();
+  } else if (p.proj === 'plasma') {
+    ctx.fillStyle='#00ffff';
+    ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.8)';
+    ctx.beginPath(); ctx.arc(0,0,4,0,Math.PI*2); ctx.fill();
+  } else {
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(0,0,3,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFX(f) {
+  const t = 1 - f.life/f.max;
+  ctx.save();
+  if (f.kind === 'pop') {
+    ctx.globalAlpha = 1-t;
+    ctx.strokeStyle = f.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 12*t+5, 0, Math.PI*2); ctx.stroke();
+    for (let i=0; i<6; i++) {
+      const a = i*Math.PI/3;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.arc(f.x+Math.cos(a)*15*t, f.y+Math.sin(a)*15*t, 2, 0, Math.PI*2); ctx.fill();
+    }
+  } else if (f.kind === 'boom') {
+    ctx.globalAlpha = 1-t;
+    const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+    grad.addColorStop(0, '#fff'); grad.addColorStop(0.4, f.color); grad.addColorStop(1, 'rgba(255,107,53,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r*(0.5+t*0.6), 0, Math.PI*2); ctx.fill();
+  } else if (f.kind === 'spark') {
+    ctx.globalAlpha = 1-t;
+    ctx.fillStyle = f.color;
+    for (let i=0; i<5; i++) {
+      const a = i/5*Math.PI*2;
+      ctx.beginPath(); ctx.arc(f.x+Math.cos(a)*8*t, f.y+Math.sin(a)*8*t, 2, 0, Math.PI*2); ctx.fill();
+    }
+  } else if (f.kind === 'circle') {
+    ctx.globalAlpha = (1-t)*0.6;
+    ctx.fillStyle = f.color;
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r*(0.7+t*0.4), 0, Math.PI*2); ctx.fill();
+  } else if (f.kind === 'line') {
+    ctx.globalAlpha = 1-t;
+    ctx.strokeStyle = f.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(f.x1,f.y1); ctx.lineTo(f.x2,f.y2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawOverlay(text, color) {
+  ctx.fillStyle = 'rgba(0,0,0,.7)';
+  ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle = color;
+  ctx.font = 'bold 64px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(text, cv.width/2, cv.height/2 - 30);
+  ctx.fillStyle='#fff'; ctx.font='20px Arial';
+  ctx.fillText(`Reached round ${G.round}`, cv.width/2, cv.height/2 + 20);
+  ctx.fillText('Click ☰ to play again', cv.width/2, cv.height/2 + 50);
+}
+
+//══════════════════════════════════════════════════════════════════════
+// LOOP
+//══════════════════════════════════════════════════════════════════════
+function step() {
+  if (G.gameOver || G.paused) return;
+  // spawn
+  if (G.inRound) {
+    G.spawnTimer++;
+    while (G.spawnQueue.length && G.spawnQueue[0].delay <= G.spawnTimer) {
+      spawnBloon(G.spawnQueue.shift().type);
+    }
+    if (G.spawnQueue.length === 0 && G.bloons.length === 0) {
+      // round complete
+      G.inRound = false;
+      const reward = 100 + G.round * 6;
+      G.money += reward;
+      addXP(20 + G.round*3);
+      if (G.round > save.highestRound) save.highestRound = G.round;
+      startBtn.disabled = false;
+      startBtn.textContent = '▶ Round ' + (G.round+1);
+      updateMoney();
+      persistSave(); checkAchievements();
+      if (G.round >= ROUNDS.length) winGame();
+    }
+  }
+  updateBloons();
+  updateTowers();
+  updateProjectiles();
+  updateFX();
+}
+
+function loop() {
+  if (G && !G.paused) {
+    for (let i=0; i<G.speed; i++) step();
+    draw();
+  }
+  requestAnimationFrame(loop);
+}
+
+function loseGame() {
+  G.gameOver = true; G.won = false;
+  startBtn.disabled = true;
+  startBtn.textContent = 'Game Over';
+}
+function winGame() {
+  if (G.gameOver) return;
+  G.gameOver = true; G.won = true;
+  save.totalWins++;
+  if (G.lives === 100) save.flawlessWins++;
+  if (!save.mapsBeaten.includes(G.map.name)) save.mapsBeaten.push(G.map.name);
+  addXP(500);
+  persistSave(); checkAchievements();
+  toast(`Map ${G.map.name} cleared! +500 XP`, 'xp');
+}
+
+//══════════════════════════════════════════════════════════════════════
+// INPUT
+//══════════════════════════════════════════════════════════════════════
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  G.cursorX = (e.clientX - r.left) * cv.width / r.width;
+  G.cursorY = (e.clientY - r.top) * cv.height / r.height;
+});
+cv.addEventListener('click', e => {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) * cv.width / r.width;
+  const y = (e.clientY - r.top) * cv.height / r.height;
+  if (G.placing) { placeTower(x, y); return; }
+  // click tower to select
+  for (const t of G.towers) {
+    if (Math.hypot(t.x-x, t.y-y) <= 20) { G.selected = t; renderSidepanel(); return; }
+  }
+  G.selected = null; renderSidepanel();
+});
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { startRound(); e.preventDefault(); }
+  if (e.code === 'Escape') { G.placing = null; G.selected = null; renderSidepanel(); renderTowerList(); }
+  if (e.key === '1') setSpeed(1);
+  if (e.key === '2') setSpeed(2);
+  if (e.key === '3') setSpeed(3);
+});
+
+document.getElementById('startBtn').onclick = startRound;
+function setSpeed(s) {
+  G.speed = s;
+  for (const id of ['spd1','spd2','spd3']) document.getElementById(id).classList.remove('active');
+  document.getElementById('spd'+s).classList.add('active');
+  if (s===3) save.usedSpeed3 = true;
+}
+document.getElementById('spd1').onclick = ()=>setSpeed(1);
+document.getElementById('spd2').onclick = ()=>setSpeed(2);
+document.getElementById('spd3').onclick = ()=>setSpeed(3);
+
+//══════════════════════════════════════════════════════════════════════
+// MENUS / MODALS
+//══════════════════════════════════════════════════════════════════════
+function showMapMenu() {
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  let html = `<div class="modal"><h2>Choose Map</h2><div class="map-grid">`;
+  for (const m of MAPS) {
+    const locked = save.level < m.unlock;
+    const beaten = save.mapsBeaten.includes(m.name);
+    html += `<div class="map-card ${locked?'locked':''}" data-map="${m.name}">
+      <div class="mn">${m.name} ${beaten?'⭐':''}</div>
+      <div class="md">${m.diff}</div>
+      <div class="ms">${locked?'🔒 Requires level '+m.unlock:'50 rounds · diff x'+m.diffMult}</div></div>`;
+  }
+  html += `</div><div class="menu-row"><button class="btn alt" id="cls">Close</button></div></div>`;
+  bg.innerHTML = html;
+  document.body.appendChild(bg);
+  bg.querySelector('#cls').onclick = ()=>bg.remove();
+  bg.querySelectorAll('.map-card').forEach(c => {
+    if (c.classList.contains('locked')) return;
+    c.onclick = () => {
+      const m = MAPS.find(x => x.name === c.dataset.map);
+      newGame(m);
+      bg.remove();
+      renderTowerList(); renderSidepanel();
+      updateMoney(); updateLives(); updateRound(); updateXP();
+      setSpeed(1);
+      startBtn.disabled = false; startBtn.textContent = '▶ Start';
+    };
+  });
+}
+
+function showAchievements() {
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  let html = `<div class="modal"><h2>Achievements (${save.achievements.length}/${ACHIEVEMENTS.length})</h2><div class="ach-grid">`;
+  for (const a of ACHIEVEMENTS) {
+    const unl = save.achievements.includes(a.id);
+    html += `<div class="ach-card ${unl?'unlocked':''}">
+      <div class="ach-icon">${a.icon}</div>
+      <div class="ach-info"><div class="an">${a.name}</div><div class="ad">${a.desc}</div></div>
+    </div>`;
+  }
+  html += `</div><div class="menu-row"><button class="btn alt" id="cls">Close</button></div></div>`;
+  bg.innerHTML = html; document.body.appendChild(bg);
+  bg.querySelector('#cls').onclick = ()=>bg.remove();
+}
+
+document.getElementById('menuBtn').onclick = showMapMenu;
+document.getElementById('achBtn').onclick = showAchievements;
+
+function checkAchievements() {
+  for (const a of ACHIEVEMENTS) {
+    if (!save.achievements.includes(a.id) && a.check(save)) {
+      save.achievements.push(a.id);
+      toast(`🏆 ${a.name} unlocked!`, '');
+      addXP(50);
+    }
+  }
+  persistSave();
+}
+
+//══════════════════════════════════════════════════════════════════════
+// BOOTSTRAP
+//══════════════════════════════════════════════════════════════════════
+newGame(MAPS[0]);
+renderTowerList();
+updateMoney(); updateLives(); updateRound(); updateXP();
+setSpeed(1);
+loop();
+showMapMenu();
+</script>
+</body>
+</html>
